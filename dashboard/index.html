@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>의정부시 아파트 실거래가 대시보드 | 홍길동부동산</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f6f9; --surface:#fff; --line:#e4e8ee; --line2:#eef1f5;
+  --text:#191919; --text2:#5d6470; --text3:#8a919c;
+  --brand:#1f3a5f; --brand2:#2c5282; --accent:#c8952e;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;   /* 매매 / 전세 / 월세 */
+  --good:#0a7d2c; --bad:#d63a3b;
+  --r:12px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,-apple-system,"Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5}
+a{color:var(--brand2)}
+header.top{background:linear-gradient(120deg,#16304f,#24507f);color:#fff;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+header.top h1{margin:0;font-size:22px;letter-spacing:-.3px}
+header.top .sub{opacity:.8;font-size:13px;margin-top:2px}
+.agent{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px 14px}
+.agent .logo{width:42px;height:42px;border-radius:10px;background:var(--accent);display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff}
+.agent b{font-size:15px}.agent div{font-size:12px;line-height:1.45}
+main{max-width:1480px;margin:0 auto;padding:20px 24px 40px}
+.datebar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin-bottom:12px;white-space:nowrap}
+.datebar b{font-size:14px}
+.rctl{display:inline-flex;align-items:center;gap:6px}
+.rctl select{font-size:13px;padding:5px 8px}
+.rctl input{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:8px}
+.rctl button.nav{border:1px solid var(--line);background:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px;color:var(--text2)}
+.rctl button.nav:disabled{opacity:.35;cursor:default}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpi .l{color:var(--text2);font-size:12.5px}.kpi .v{font-size:22px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;color:var(--text3)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px}
+.card h2 .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--brand);color:#fff;font-size:12px}
+.card .desc{color:var(--text2);font-size:12.5px;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px}
+@media(max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:inline-flex;background:#eef1f5;border-radius:9px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 13px;border-radius:7px;font:inherit;font-size:13px;color:var(--text2);cursor:pointer}
+.seg button.on{background:#fff;color:var(--text);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+select,input[type=search]{font:inherit;font-size:13px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--text2);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);background:#fafbfc;position:sticky;top:0}
+td{padding:8px;border-bottom:1px solid var(--line2);font-size:13px}
+tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fd}
+tr.sel td{background:#eaf2fd!important}
+td.r,th.r{text-align:right}
+.rank{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#eef1f5;font-weight:700;font-size:12px}
+.rank.t1{background:#c8952e;color:#fff}.rank.t2{background:#8d99a8;color:#fff}.rank.t3{background:#a86f3c;color:#fff}
+.aname{font-weight:600}.muted{color:var(--text3);font-size:12px}
+.price{font-weight:700}
+#map{position:relative}
+.maptip{position:absolute;inset:0;z-index:800;display:grid;place-items:center;background:rgba(15,30,50,.45);color:#fff;font-weight:700;font-size:14px;pointer-events:none;opacity:0;transition:opacity .2s}
+.maptip.on{opacity:1}
+#map{height:560px;border-radius:10px;border:1px solid var(--line)}
+.maphead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.maphead b{font-size:16px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text2);margin-top:8px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+@media(max-width:800px){.tiles{grid-template-columns:1fr}}
+.tiles.t4{grid-template-columns:repeat(4,1fr)}
+.tile{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .l{font-size:12.5px;color:var(--text2)}.tile .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--text3)}
+.up{color:var(--bad)}.down{color:var(--s1)}
+.chartbox{position:relative;height:300px}
+.tablewrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11.5px;background:#eef1f5;color:var(--text2);margin:0 4px 4px 0}
+.badge.b{background:#e7f0fc;color:#1d5fae}.badge.g{background:#e3f5ec;color:#11744a}.badge.o{background:#fdf0e3;color:#a95a12}
+.infogrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.info{background:#fafbfc;border:1px solid var(--line2);border-radius:10px;padding:10px 12px}
+.info .l{font-size:12px;color:var(--text2)}.info .v{font-size:16px;font-weight:700;margin-top:2px}
+.info .s{font-size:11.5px;color:var(--text3)}
+.sec-title{font-size:14px;font-weight:700;margin:18px 0 8px;display:flex;align-items:center;gap:6px}
+.chips span{display:inline-block;background:#f0f4f9;border:1px solid #dfe6ef;border-radius:7px;padding:3px 9px;margin:0 6px 6px 0;font-size:12.5px}
+.mix{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0}
+.mix div{display:grid;place-items:center;font-size:11px;color:#fff;min-width:2px}
+.infra{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ic{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.ic h4{margin:0 0 6px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.ic h4 .ico{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:13px}
+.ic ul{margin:0;padding:0;list-style:none}
+.ic li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:13px;border-bottom:1px dashed var(--line2)}
+.ic li:last-child{border-bottom:0}
+.ic li .dd{white-space:nowrap;color:var(--text2);font-variant-numeric:tabular-nums}
+.bars .row{display:grid;grid-template-columns:110px 1fr 46px;gap:8px;align-items:center;font-size:12.5px;margin:4px 0}
+.bars .bar{height:14px;background:#eef1f5;border-radius:4px;overflow:hidden}
+.bars .bar i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0}
+.bars .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--text2)}
+.keygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+.kg{border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.kg .l{font-size:12px;color:var(--text2)}.kg .v{font-size:18px;font-weight:700}
+.note{font-size:12px;color:var(--text3);margin-top:8px}
+.empty{padding:30px;text-align:center;color:var(--text3)}
+footer{background:#16304f;color:#d6dfeb;padding:24px 28px;font-size:13px}
+footer .in{max-width:1480px;margin:0 auto;display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+footer b{color:#fff;font-size:16px}
+.scorebar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.leaflet-popup-content{font-family:Pretendard,sans-serif;font-size:12.5px}
+.hdr-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.actions{display:flex;flex-direction:column;gap:6px}
+.act{font:inherit;font-size:13px;font-weight:700;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:9px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+.act:hover{background:rgba(255,255,255,.22)}.act.pdf{background:#c8952e;border-color:#c8952e}.act.pdf:hover{background:#b5842a}
+.act:disabled{opacity:.5;cursor:wait}
+.print-only,#mapShot,.m-only{display:none}
+#busy{position:fixed;inset:0;background:rgba(15,30,50,.45);display:none;place-items:center;z-index:9999}
+#busy>div{background:#fff;border-radius:12px;padding:18px 24px;font-weight:700;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#busy.on{display:grid}
+.spin{width:18px;height:18px;border:3px solid #dbe3ee;border-top-color:#1f3a5f;border-radius:50%;animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ================= 고객용 리포트 모드 (인쇄 · PDF 공통) ================= */
+@page{size:A4 portrait;margin:11mm 10mm 12mm}
+body.rp{background:#fff;font-size:11.5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body.rp header.top, body.rp > footer, body.rp .datebar, body.rp #ageCard, body.rp .toolbar, body.rp .screen-only,
+body.rp .leaflet-control-container .leaflet-top, body.rp .actions{display:none!important}
+@media print{#busy{display:none!important}}
+body.rp .print-only{display:block}
+body.rp main{max-width:none;width:718px;margin:0;padding:0;display:flex;flex-direction:column}  /* A4 190mm 인쇄폭 */
+body.rp #topGrid{display:contents}
+body.rp #cover{order:0} body.rp #kpiHead{order:1} body.rp #kpis{order:2} body.rp #mapCard{order:3} body.rp #detailCard{order:4}
+body.rp #infraCard{order:5} body.rp #commCard{order:6} body.rp #topCard{order:7} body.rp #rateCard{order:8} body.rp #closing{order:9}
+body.rp .card{border:0;border-top:2px solid #1f3a5f;border-radius:0;padding:10px 0 4px;margin:0 0 10px;box-shadow:none}
+body.rp .card h2{font-size:15px;margin-bottom:2px} body.rp .card h2 .num{display:none}
+body.rp .card .desc{font-size:10.5px;margin-bottom:8px}
+body.rp .kpis{grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px}
+body.rp .kpi{padding:8px 10px;border-radius:8px}
+body.rp .kpi .l{font-size:10px} body.rp .kpi .v{font-size:16px} body.rp .kpi .d{font-size:9.5px}
+body.rp .rp-h{font-size:13px;font-weight:800;color:#1f3a5f;margin:4px 0 6px}
+body.rp .tablewrap{max-height:none!important;overflow:visible;border-radius:6px}
+body.rp th{position:static;font-size:10px;padding:5px 6px} body.rp td{font-size:10.5px;padding:5px 6px}
+body.rp .grid2{gap:12px;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+body.rp #rTiles{grid-template-columns:repeat(3,1fr)} body.rp .tiles.t4{grid-template-columns:repeat(4,1fr)}
+body.rp #detailCard .grid2{grid-template-columns:1fr}
+body.rp #detailCard .grid2 .tablewrap tbody tr:nth-child(n+9){display:none}
+body.rp #detailCard .chartbox{height:190px!important}
+body.rp .infogrid{grid-template-columns:repeat(5,1fr);gap:6px}
+body.rp .info{padding:7px 9px} body.rp .info .v{font-size:13px} body.rp .info .l, body.rp .info .s{font-size:9.5px}
+body.rp .sec-title{font-size:12px;margin:10px 0 5px}
+body.rp .chips span{font-size:10px;padding:2px 7px;margin:0 4px 4px 0}
+body.rp .infra{grid-template-columns:repeat(3,1fr);gap:7px}
+body.rp .ic{padding:8px 10px} body.rp .ic h4{font-size:11.5px;margin-bottom:3px} body.rp .ic li{font-size:10px;padding:2px 0} body.rp .ic h4 .ico{width:20px;height:20px;font-size:11px}
+body.rp .tiles{gap:7px} body.rp .tile{padding:8px 10px} body.rp .tile .v{font-size:17px} body.rp .tile .l, body.rp .tile .s{font-size:9.5px}
+body.rp .keygrid{grid-template-columns:repeat(4,1fr);gap:5px} body.rp .kg{padding:5px 8px} body.rp .kg .v{font-size:14px} body.rp .kg .l{font-size:9.5px}
+body.rp .bars .row{grid-template-columns:96px 1fr 34px;font-size:10px;margin:2px 0} body.rp .bars .bar{height:10px}
+body.rp #commList tr:nth-child(n+16){display:none}
+body.rp .chartbox{height:210px!important}
+body.rp #rateCard .chartbox{height:200px!important}
+body.rp .badge{font-size:10px!important;padding:2px 8px!important}
+body.rp select{appearance:none;-webkit-appearance:none;border:0;background:none;padding:0;font-weight:700;color:var(--text)}
+body.rp .note{font-size:9.5px;margin-top:4px}
+body.rp.hasShot #map{display:none} body.rp.hasShot #mapShot{display:block;width:100%;height:300px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+body.rp:not(.hasShot) #map{height:300px}
+body.rp .legend{font-size:10px;margin-top:5px}
+body.rp tr.sel td{background:#fdf3df!important}
+body.rp #infraCard, body.rp #topCard{break-before:page;page-break-before:always}
+body.rp .kpi, body.rp .info, body.rp .ic, body.rp .tile, body.rp .kg, body.rp tr, body.rp .chartbox, body.rp #mapShot, body.rp #map, body.rp .bars, body.rp .closing, body.rp .cover, body.rp .mix, body.rp .chips{break-inside:avoid;page-break-inside:avoid}
+body.rp .sec-title, body.rp h2{break-after:avoid;page-break-after:avoid}
+/* 표지 */
+.cover .cv-band{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#16304f,#24507f);color:#fff;border-radius:10px;padding:12px 16px}
+.cover .cv-brand{display:flex;gap:10px;align-items:center}
+.cover .cv-brand b{display:block;font-size:15px}.cover .cv-brand span{font-size:10.5px;opacity:.85}
+.cover .logo, .closing .logo{width:38px;height:38px;border-radius:9px;background:#c8952e;color:#fff;display:grid;place-items:center;font-weight:800;font-size:17px}
+.cover .cv-date{font-size:10.5px;text-align:right;opacity:.9}
+.cover .cv-title{padding:16px 4px 8px}
+.cover .cv-kicker{font-size:11px;color:#c8952e;font-weight:800;letter-spacing:.5px}
+.cover h1{font-size:26px;margin:2px 0 2px;color:#16304f;letter-spacing:-.5px}
+.cover .cv-addr{color:var(--text2);font-size:11.5px}
+.cover .cv-chips{margin-top:8px}
+.cover .cv-chips span{display:inline-block;background:#eef3fa;color:#1f3a5f;border-radius:999px;padding:3px 10px;margin:0 5px 5px 0;font-size:10.5px;font-weight:700}
+.cover .cv-meta{font-size:10.5px;color:var(--text3);border-bottom:1px solid var(--line);padding:0 4px 10px;margin-bottom:10px}
+/* 마무리 */
+.closing{margin-top:8px}
+.closing .memo{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+.closing .memo-h{font-weight:800;font-size:12px;color:#1f3a5f;margin-bottom:4px}
+.closing .lines i{display:block;height:22px;border-bottom:1px dashed #cfd6df}
+.closing .cl-card{display:flex;gap:12px;align-items:center;border:2px solid #1f3a5f;border-radius:10px;padding:10px 14px}
+.closing .cl-info{flex:1;font-size:10.5px;line-height:1.55}.closing .cl-info b{font-size:14px;color:#16304f}
+.closing .cl-stamp{width:58px;height:58px;border:1.5px dashed #c8952e;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:10px;color:#c8952e;line-height:1.3}
+.closing .cl-note{font-size:9px;color:var(--text3);margin-top:8px;line-height:1.5}
+@media print{ body:not(.rp) .print-only{display:none} }
+/* ================= 스마트폰 ================= */
+@media (max-width:640px){
+  body:not(.rp){font-size:13.5px}
+  body:not(.rp) header.top{padding:14px 14px 12px;gap:10px}
+  body:not(.rp) header.top h1{font-size:18px}
+  body:not(.rp) header.top .sub{font-size:11px}
+  body:not(.rp) .hdr-right{width:100%;flex-direction:column-reverse;align-items:stretch;gap:8px}
+  body:not(.rp) .actions{flex-direction:row}
+  body:not(.rp) .act{flex:1;padding:9px 10px}
+  body:not(.rp) .agent{padding:8px 10px;gap:10px}
+  body:not(.rp) .agent .logo{width:34px;height:34px;font-size:15px;flex:none}
+  body:not(.rp) .agent div{font-size:11px}
+  body:not(.rp) .agent b{font-size:13.5px}
+  body:not(.rp) main{padding:10px 10px 28px}
+  body:not(.rp) .datebar{flex-wrap:wrap;white-space:normal;overflow:visible;gap:8px;padding:10px 12px}
+  body:not(.rp) .datebar>b{display:none}
+  body:not(.rp) #rangeSeg{flex:1 1 100%;display:flex}
+  body:not(.rp) #rangeSeg button{flex:1}
+  body:not(.rp) .rctl{flex:1 1 100%}
+  body:not(.rp) .rctl input, body:not(.rp) .rctl select{flex:1;min-width:0;font-size:14px;padding:7px 8px}
+  body:not(.rp) .rctl button.nav{width:36px;height:36px;flex:none}
+  body:not(.rp) #rangeLabel{font-size:11.5px}
+  body:not(.rp) .rhint{display:none}
+  body:not(.rp) .kpis{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  body:not(.rp) .kpi{padding:10px 12px}
+  body:not(.rp) .kpi:last-child{grid-column:1/-1}
+  body:not(.rp) .kpi .l{font-size:11.5px} body:not(.rp) .kpi .v{font-size:18px} body:not(.rp) .kpi .d{font-size:11px}
+  body:not(.rp) .card{padding:14px 12px;margin-bottom:12px}
+  body:not(.rp) .card h2{font-size:15.5px}
+  body:not(.rp) .card .desc{font-size:12px}
+  body:not(.rp) .grid2{gap:0}
+  body:not(.rp) .seg button{padding:6px 10px}
+  body:not(.rp) .toolbar{gap:6px}
+  body:not(.rp) th{font-size:11px;padding:6px 6px} body:not(.rp) td{font-size:12px;padding:7px 6px}
+  body:not(.rp) .tablewrap{-webkit-overflow-scrolling:touch}
+  body:not(.rp) #topTable th:nth-child(4), body:not(.rp) #topTable td:nth-child(4),
+  body:not(.rp) #topTable th:nth-child(6), body:not(.rp) #topTable td:nth-child(6),
+  body:not(.rp) #topTable th:nth-child(5), body:not(.rp) #topTable td:nth-child(5),
+  body:not(.rp) #topTable th:nth-child(7), body:not(.rp) #topTable td:nth-child(7){display:none}
+  body:not(.rp) #topTable .m-only{display:block;font-size:10.5px;margin-top:2px}
+  body:not(.rp) .leaflet-control-attribution{font-size:9px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body:not(.rp) #topTable .aname{font-size:13px;word-break:keep-all}
+  body:not(.rp) #topTable td.r{white-space:nowrap}
+  body:not(.rp) #topTable td:nth-child(2) .muted{font-size:11px}
+  body:not(.rp) #topTable td:first-child, body:not(.rp) #topTable th:first-child{padding-right:2px}
+  body:not(.rp) #map{height:340px}
+  body:not(.rp) .maphead .screen-only{display:none}
+  body:not(.rp) .legend{gap:6px 10px;font-size:11px}
+  body:not(.rp) .tiles, body:not(.rp) .tiles.t4{grid-template-columns:1fr 1fr;gap:8px}
+  body:not(.rp) #rTiles{grid-template-columns:1fr}
+  body:not(.rp) .tile{padding:10px 12px} body:not(.rp) .tile .v{font-size:19px}
+  body:not(.rp) .infogrid{grid-template-columns:1fr 1fr;gap:8px}
+  body:not(.rp) .info .v{font-size:14.5px}
+  body:not(.rp) .infra{grid-template-columns:1fr}
+  body:not(.rp) .bars .row{grid-template-columns:88px 1fr 36px;font-size:11.5px}
+  body:not(.rp) .keygrid{grid-template-columns:repeat(3,1fr);gap:6px}
+  body:not(.rp) .kg{padding:7px 8px} body:not(.rp) .kg .v{font-size:16px}
+  body:not(.rp) .chartbox{height:250px!important}
+  body:not(.rp) .mix div{font-size:10px}
+  body:not(.rp) #ageSearch{flex:1 1 100%}
+  body:not(.rp) #ageSeg{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:3px}
+  body:not(.rp) #ageSeg button{font-size:12px;padding:7px 6px}
+  body:not(.rp) .tablewrap table:not(#topTable){min-width:max-content}
+  body:not(.rp) .tablewrap table:not(#topTable) th, body:not(.rp) .tablewrap table:not(#topTable) td{white-space:nowrap}
+  body:not(.rp) #ageTable td:first-child, body:not(.rp) #ageTable th:first-child,
+  body:not(.rp) #dongTable td:first-child, body:not(.rp) #dongTable th:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:1px 0 0 var(--line)}
+  body:not(.rp) #ageTable th:first-child, body:not(.rp) #dongTable th:first-child{z-index:2;background:#fafbfc}
+  body:not(.rp) #ageTable td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+  body:not(.rp) #rateCard .sec-title{flex-wrap:wrap}
+  body:not(.rp) footer{padding:18px 14px}
+  body:not(.rp) .leaflet-control-layers-expanded{font-size:12px}
+}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>의정부시 아파트 실거래가 대시보드</h1>
+    <div class="sub" id="subtitle"></div>
+  </div>
+  <div class="hdr-right">
+  <div class="actions" data-html2canvas-ignore>
+    <button class="act" id="btnPrint" title="고객용 리포트 인쇄">🖨️ 인쇄</button>
+    <button class="act pdf" id="btnPdf" title="고객용 리포트를 PDF 파일로 저장">📄 PDF 저장</button>
+  </div>
+  <div class="agent">
+    <div class="logo">홍</div>
+    <div><b>홍길동부동산</b> · 대표 홍길동<br>☎ 010-XXXX-XXXX · 등록번호 가00-0000<br>경기도 의정부시 비싼구 비싼동 비싼아파트 단지내상가 101호</div>
+  </div>
+  </div>
+</header>
+
+<main>
+  <section class="print-only cover" id="cover">
+    <div class="cv-band">
+      <div class="cv-brand"><div class="logo">홍</div><div><b>홍길동부동산</b><span>대표 공인중개사 홍길동 · ☎ 010-XXXX-XXXX</span></div></div>
+      <div class="cv-date" id="cvDate"></div>
+    </div>
+    <div class="cv-title">
+      <div class="cv-kicker">의정부시 아파트 시세 · 입지 리포트</div>
+      <h1 id="cvApt"></h1>
+      <div class="cv-addr" id="cvAddr"></div>
+      <div class="cv-chips" id="cvChips"></div>
+    </div>
+    <div class="cv-meta" id="cvMeta"></div>
+  </section>
+  <div class="datebar">
+    <b>조회기간</b>
+    <div class="seg" id="rangeSeg"><button data-v="week">주간</button><button data-v="month" class="on">월간</button><button data-v="custom">원하는 기간</button></div>
+    <span id="rangeCtl" class="rctl"></span>
+    <span class="muted" id="rangeLabel"></span>
+    <span class="muted rhint" style="margin-left:auto">상단 지표와 ① Top10에 적용</span>
+  </div>
+  <div class="print-only rp-h" id="kpiHead">의정부시 시장 요약</div>
+  <div class="kpis" id="kpis"></div>
+
+  <!-- 1 + 2 -->
+  <div class="grid2" id="topGrid">
+    <section class="card" id="topCard">
+      <h2><span class="num">1</span>아파트 실거래가 Top 10</h2>
+      <p class="desc">상단 조회기간 내 단지별 최고 거래가 기준 순위입니다. 행을 클릭하면 지도·상세정보·주변정보가 바뀝니다.</p>
+      <div class="toolbar">
+        <div class="seg" id="typeSeg">
+          <button data-v="trade" class="on"><span class="dot" style="background:var(--s1)"></span>매매</button>
+          <button data-v="jeonse"><span class="dot" style="background:var(--s2)"></span>전세</button>
+          <button data-v="wolse"><span class="dot" style="background:var(--s3)"></span>월세</button>
+        </div>
+        
+      </div>
+      <div class="tablewrap" style="max-height:none"><table id="topTable"></table></div>
+      <p class="note" id="topNote"></p>
+    </section>
+
+    <section class="card" id="mapCard">
+      <h2><span class="num">2</span>아파트 위치</h2>
+      <div class="maphead"><div><b id="mapTitle"></b> <span class="muted" id="mapAddr"></span></div><span class="muted screen-only">반경 500m 표시 · 우측 상단에서 레이어 선택</span></div>
+      <div id="map"></div>
+      <img id="mapShot" alt="단지 위치 지도">
+      <div class="legend">
+        <span><span class="dot" style="background:#1f3a5f"></span>선택 단지</span>
+        <span><span class="dot" style="background:#257de0"></span>지하철역</span>
+        <span><span class="dot" style="background:#00b894"></span>학교</span>
+        <span><span class="dot" style="background:#f47230"></span>마트·백화점</span>
+        <span><span class="dot" style="background:#ec4647"></span>병원</span>
+        <span><span class="dot" style="background:#6a4ce2"></span>버스정류장</span>
+        <span><span class="dot" style="background:#008a17"></span>공원</span>
+        <span><span class="dot" style="background:#c8952e"></span>Top10 단지</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- 5 상세 -->
+  <section class="card" id="detailCard">
+    <h2><span class="num">5</span>아파트 상세정보 — <span id="dName"></span></h2>
+    <p class="desc" id="dDesc"></p>
+    <div id="dBody"></div>
+  </section>
+
+  <!-- 6 인프라 -->
+  <section class="card" id="infraCard">
+    <h2><span class="num">6</span>주변 생활인프라 — <span class="dn2"></span></h2>
+    <p class="desc">단지 중심 좌표 기준 직선거리이며, 도보시간은 실제 보행경로를 감안해 직선거리×1.3 ÷ 분당 67m로 추정했습니다.</p>
+    <div class="scorebar" id="infraBadges"></div>
+    <div class="infra" id="infraBody"></div>
+  </section>
+
+  <!-- 7 상권 -->
+  <section class="card" id="commCard">
+    <h2><span class="num">7</span>주변 상권정보 — <span class="dn2"></span></h2>
+    <p class="desc">소상공인시장진흥공단 상가(상권)정보 기준, 단지 반경 내 영업 중인 점포를 분석했습니다.</p>
+    <div id="commBody"></div>
+  </section>
+
+  <!-- 3 변동률 -->
+  <section class="card" id="rateCard">
+    <h2><span class="num">3</span>기간별 아파트 가격 변동률 (매매 · 전세 · 월세)</h2>
+    <p class="desc">한국부동산원 월간 아파트 가격지수(의정부시) 기준. 시작·종료 월을 고르면 해당 기간의 변동률을 계산합니다.</p>
+    <div class="toolbar">
+      <label class="muted">시작</label><select id="rStart"></select>
+      <label class="muted">종료</label><select id="rEnd"></select>
+      <div class="seg" id="rQuick">
+        <button data-v="3">3개월</button><button data-v="6">6개월</button><button data-v="12" class="on">1년</button><button data-v="36">3년</button><button data-v="60">5년</button><button data-v="120">10년</button>
+      </div>
+    </div>
+    <div class="tiles" id="rTiles"></div>
+    <div class="chartbox"><canvas id="rChart"></canvas></div>
+    <div class="sec-title">동별 실거래 ㎡당 중위가격 변동 <span class="muted" id="dongNote"></span></div>
+    <div class="tablewrap" style="max-height:360px"><table id="dongTable"></table></div>
+    <p class="note">실거래 중위값은 해당 기간에 어떤 단지가 거래됐는지(신축·구축 비중)에 따라 크게 달라질 수 있는 참고 지표입니다. 창별 표본이 8건 미만이면 '-'로 표시합니다. 시세 흐름은 위 부동산원 지수를 우선 참고하세요.</p>
+  </section>
+
+  <!-- 4 건축연도 -->
+  <section class="card" id="ageCard">
+    <h2><span class="num">4</span>건축연도별 아파트 리스트</h2>
+    <p class="desc">최근 2년간 실거래가 있었던 단지 기준(기준연도 <span id="baseYear"></span>년). 행을 클릭하면 해당 단지로 이동합니다.</p>
+    <div class="toolbar">
+      <div class="seg" id="ageSeg">
+        <button data-v="5" class="on">5년 이내</button><button data-v="10">10년 이내</button><button data-v="15">15년 이내</button><button data-v="99">15년 초과</button>
+      </div>
+      <input type="search" id="ageSearch" placeholder="단지명·동 검색">
+      <span class="muted" id="ageCount"></span>
+    </div>
+    <div class="tablewrap"><table id="ageTable"></table></div>
+  </section>
+
+  <section class="print-only closing" id="closing">
+    <div class="memo"><div class="memo-h">상담 메모</div><div class="lines"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="cl-card">
+      <div class="logo">홍</div>
+      <div class="cl-info"><b>홍길동부동산</b>
+        <div>대표 공인중개사 홍길동 · 등록번호 가00-0000</div>
+        <div>☎ 010-XXXX-XXXX</div>
+        <div>경기도 의정부시 비싼구 비싼동 비싼아파트 단지내상가 101호</div>
+      </div>
+      <div class="cl-stamp">확인<br>(인)</div>
+    </div>
+    <p class="cl-note">※ 본 리포트는 국토교통부 실거래가, 한국부동산원 가격지수, K-apt 단지정보, 소상공인시장진흥공단 상권정보, OpenStreetMap 자료를 가공한 참고자료로 법적 효력이 없습니다.
+    실거래는 신고기한(계약 후 30일)으로 최근 거래가 덜 반영될 수 있으며, 거리·도보시간은 직선거리 기반 추정치입니다. 실제 계약 전 현장 확인과 공부 서류 확인이 필요합니다.</p>
+  </section>
+</main>
+<div id="busy" data-html2canvas-ignore><div><span class="spin"></span><span id="busyMsg">PDF를 만드는 중입니다…</span></div></div>
+
+<footer>
+  <div class="in">
+    <div>
+      <b>홍길동부동산</b><br>
+      대표 홍길동 · 전화 010-XXXX-XXXX · 등록번호 가00-0000<br>
+      경기도 의정부시 비싼구 비싼동 비싼아파트 단지내상가 101호
+    </div>
+    <div style="max-width:640px;opacity:.85;font-size:12px">
+      데이터 출처: 국토교통부 아파트 매매·전월세 실거래가(공공데이터포털), 한국부동산원 R-ONE 부동산통계, K-apt 공동주택 단지정보,
+      소상공인시장진흥공단 상가(상권)정보, OpenStreetMap 기여자. 지도: © OpenStreetMap contributors (HOT·OSM France), © Esri.<br>
+      실거래 신고기한(계약 후 30일)으로 최근 월은 집계가 덜 반영될 수 있으며, 해제(취소) 신고된 매매거래는 제외했습니다. 본 자료는 참고용이며 법적 효력이 없습니다.
+    </div>
+  </div>
+</footer>
+
+<script>
+const D = window.DATA;
+const A = D.apts;
+const $ = s => document.querySelector(s);
+const COL = {trade:'#257de0', jeonse:'#f47230', wolse:'#00b894'};
+const TYPE_KO = {trade:'매매', jeonse:'전세', wolse:'월세'};
+const BASE_YEAR = Math.floor(D.maxDate/10000);
+const state = {type:'trade', sel:null, age:5, range:null};
+
+/* ---------- 유틸 ---------- */
+const won = v => { v = Math.round(v); if (v >= 10000) { const e = Math.floor(v/10000), r = v%10000; return e+'억'+(r? ' '+r.toLocaleString():''); } return v.toLocaleString(); };
+const ds = d => { d=String(d); return d.slice(0,4)+'.'+d.slice(4,6)+'.'+d.slice(6,8); };
+const ym = d => Math.floor(d/100);
+const ymLabel = s => String(s).slice(0,4)+'.'+String(s).slice(4,6);
+const pyeong = a => (a*0.3025).toFixed(1);
+const walk = m => Math.max(1, Math.round(m*1.3/67));
+const fmtD = m => m >= 1000 ? (m/1000).toFixed(1)+'km' : m+'m';
+function shift(d, months){ let y=Math.floor(d/10000), m=Math.floor(d/100)%100 - months; while(m<=0){m+=12;y--;} return y*10000+m*100+d%100; }
+const median = arr => { if(!arr.length) return null; const s=[...arr].sort((a,b)=>a-b), h=s.length>>1; return s.length%2? s[h] : (s[h-1]+s[h])/2; };
+const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const aptName = a => a.kaptName && a.kaptName.length <= 26 ? a.kaptName : a.name;
+function rowsOf(t){ return t==='trade'? D.trade : t==='jeonse'? D.jeonse : D.wolse; }
+function valIdx(t){ return t==='wolse'? 5 : 4; }
+function seg(id, cb){ document.querySelectorAll(id+' button').forEach(b=>b.onclick=()=>{ document.querySelectorAll(id+' button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); cb(b.dataset.v); }); }
+
+/* ---------- 조회기간 ---------- */
+const toDate = n => new Date(Math.floor(n/10000), Math.floor(n/100)%100-1, n%100);
+const toInt = d => d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate();
+const iso = n => { const x=String(n); return x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8); };
+const fromIso = s => +s.replace(/-/g,'');
+const addDays = (n, k) => { const d = toDate(n); d.setDate(d.getDate()+k); return toInt(d); };
+const MIN_DATE = Math.min(D.trade[D.trade.length-1][1], D.jeonse[D.jeonse.length-1][1], D.wolse[D.wolse.length-1][1]);
+function isoWeek(n){ const d = toDate(n); const t = new Date(d); t.setDate(t.getDate()+3-((t.getDay()+6)%7)); const w1 = new Date(t.getFullYear(),0,4);
+  const w = 1+Math.round(((t-w1)/864e5 - 3 + ((w1.getDay()+6)%7))/7); return t.getFullYear()+'-W'+String(w).padStart(2,'0'); }
+function weekStart(str){ const [y,w] = str.split('-W').map(Number); const j4 = new Date(y,0,4); const mon = new Date(j4); mon.setDate(j4.getDate()-((j4.getDay()+6)%7)+(w-1)*7); return toInt(mon); }
+const monday = n => { const d = toDate(n); d.setDate(d.getDate()-((d.getDay()+6)%7)); return toInt(d); };
+const monthEnd = (y,m) => toInt(new Date(y, m, 0));
+// 월간 기본값: 신고가 거의 끝난 직전 완료월
+(function(){ const y = Math.floor(D.maxDate/10000), m = Math.floor(D.maxDate/100)%100; const py = m===1? y-1:y, pm = m===1? 12:m-1;
+  state.range = {mode:'month', from: py*10000+pm*100+1, to: monthEnd(py,pm)}; })();
+function setRange(mode, from, to){ state.range = {mode, from, to}; renderRangeCtl(); renderKPIs(); const L = renderTop(); if (L.length) select(L[0].r[0]); }
+function renderRangeCtl(){
+  const R = state.range, c = $('#rangeCtl');
+  const days = Math.round((toDate(R.to)-toDate(R.from))/864e5)+1;
+  if (R.mode==='week') {
+    c.innerHTML = `<button class="nav" id="rPrev" title="이전 주">‹</button><input type="date" id="rWeek" title="날짜를 고르면 그 날이 속한 주(월~일)로 조회" value="${iso(R.from)}" min="${iso(MIN_DATE)}" max="${iso(D.maxDate)}"><button class="nav" id="rNext" title="다음 주">›</button>`;
+    $('#rWeek').onchange = e => { if(!e.target.value) return; const f = monday(fromIso(e.target.value)); setRange('week', f, addDays(f,6)); };
+    $('#rPrev').onclick = () => setRange('week', addDays(R.from,-7), addDays(R.from,-1));
+    $('#rNext').onclick = () => setRange('week', addDays(R.from,7), addDays(R.from,13));
+    $('#rPrev').disabled = R.from <= MIN_DATE; $('#rNext').disabled = R.to >= D.maxDate;
+  } else if (R.mode==='month') {
+    const y = Math.floor(R.from/10000), m = Math.floor(R.from/100)%100;
+    const opts = []; for (let yy = Math.floor(D.maxDate/10000), mm = Math.floor(D.maxDate/100)%100; yy*100+mm >= Math.floor(MIN_DATE/100); mm===1? (yy--, mm=12) : mm--) opts.push(`<option value="${yy}-${String(mm).padStart(2,'0')}">${yy}년 ${mm}월</option>`);
+    c.innerHTML = `<button class="nav" id="rPrev" title="이전 달">‹</button><select id="rMonth">${opts.join('')}</select><button class="nav" id="rNext" title="다음 달">›</button>`;
+    $('#rMonth').value = `${y}-${String(m).padStart(2,'0')}`;
+    const go = (yy, mm) => setRange('month', yy*10000+mm*100+1, monthEnd(yy,mm));
+    $('#rMonth').onchange = e => { if(!e.target.value) return; const [yy,mm] = e.target.value.split('-').map(Number); go(yy,mm); };
+    $('#rPrev').onclick = () => m===1? go(y-1,12) : go(y,m-1);
+    $('#rNext').onclick = () => m===12? go(y+1,1) : go(y,m+1);
+    $('#rPrev').disabled = R.from <= MIN_DATE; $('#rNext').disabled = R.to >= D.maxDate;
+  } else {
+    c.innerHTML = `<input type="date" id="rFrom" value="${iso(R.from)}" min="${iso(MIN_DATE)}" max="${iso(D.maxDate)}"> ~ <input type="date" id="rTo" value="${iso(R.to)}" min="${iso(MIN_DATE)}" max="${iso(D.maxDate)}">`;
+    const ch = () => { let f = fromIso($('#rFrom').value||iso(R.from)), t = fromIso($('#rTo').value||iso(R.to)); if (f>t) [f,t]=[t,f]; setRange('custom', f, t); };
+    $('#rFrom').onchange = ch; $('#rTo').onchange = ch;
+  }
+  $('#rangeLabel').textContent = (R.mode==='week'? `${isoWeek(R.from).replace('-W','년 ')}주차 · ` : '') + `${ds(R.from)} ~ ${ds(R.to)} (${days}일)` + (R.to > D.maxDate ? ` · 실거래는 ${ds(D.maxDate)}까지 반영` : '');
+}
+seg('#rangeSeg', v => {
+  if (v==='week') { const f = monday(D.maxDate); setRange('week', f, addDays(f,6)); }
+  else if (v==='month') { const y = Math.floor(D.maxDate/10000), m = Math.floor(D.maxDate/100)%100, py = m===1? y-1:y, pm = m===1? 12:m-1; setRange('month', py*10000+pm*100+1, monthEnd(py,pm)); }
+  else setRange('custom', state.range.from, state.range.to);
+});
+const inRange = (r, f, t) => r[1] >= f && r[1] <= t;
+
+/* ---------- 상단 KPI ---------- */
+function renderKPIs(){
+  const {from:f, to:t} = state.range;
+  const days = Math.round((toDate(t)-toDate(f))/864e5)+1, pf = addDays(f,-days), pt = addDays(f,-1);
+  const T = D.trade.filter(r=>inRange(r,f,t)), Tp = D.trade.filter(r=>inRange(r,pf,pt));
+  const Rn = D.jeonse.filter(r=>inRange(r,f,t)).length + D.wolse.filter(r=>inRange(r,f,t)).length;
+  const Rp = D.jeonse.filter(r=>inRange(r,pf,pt)).length + D.wolse.filter(r=>inRange(r,pf,pt)).length;
+  const ppm = median(T.map(r=>r[4]/r[2])), ppmP = median(Tp.map(r=>r[4]/r[2]));
+  const chg = (a,b) => (b && pf >= MIN_DATE) ? (()=>{ const c=(a/b-1)*100; return `직전 동기간 대비 <b class="${c>=0?'up':'down'}">${c>=0?'+':''}${c.toFixed(1)}%</b>`; })() : '직전 기간 비교 불가';
+  const s = D.rone.sale, last = s[s.length-1], prev = s[s.length-2];
+  const mom = (last[1]/prev[1]-1)*100, yoy = (last[1]/s[s.length-13][1]-1)*100;
+  const hi = [...T].sort((a,b)=>b[4]-a[4])[0];
+  $('#kpis').innerHTML = `
+    <div class="kpi"><div class="l">매매 거래</div><div class="v">${T.length.toLocaleString()}건</div><div class="d">${chg(T.length, Tp.length)}</div></div>
+    <div class="kpi"><div class="l">전·월세 거래</div><div class="v">${Rn.toLocaleString()}건</div><div class="d">${chg(Rn, Rp)}</div></div>
+    <div class="kpi"><div class="l">매매 ㎡당 중위가</div><div class="v">${ppm? Math.round(ppm).toLocaleString()+'만원':'-'}</div><div class="d">${ppm? '3.3㎡(평)당 약 '+won(ppm*3.3058)+'만원 · ':''}${ppm? chg(ppm, ppmP):''}</div></div>
+    <div class="kpi"><div class="l">매매가격지수 (부동산원, ${ymLabel(last[0])})</div><div class="v">${last[1].toFixed(2)}</div><div class="d">전월 대비 <b class="${mom>=0?'up':'down'}">${mom>=0?'+':''}${mom.toFixed(2)}%</b> · 전년 대비 <b class="${yoy>=0?'up':'down'}">${yoy>=0?'+':''}${yoy.toFixed(2)}%</b></div></div>
+    <div class="kpi"><div class="l">기간 최고 매매가</div><div class="v">${hi? won(hi[4]):'-'}</div><div class="d">${hi? esc(aptName(A[hi[0]]))+' '+hi[2]+'㎡ · '+ds(hi[1]) : '거래 없음'}</div></div>`;
+  $('#subtitle').textContent = `실거래 ${ds(MIN_DATE)} ~ ${ds(D.maxDate)} · 단지 ${A.length}곳 · 데이터 갱신 ${D.generated}`;
+}
+
+/* ---------- 1. Top10 ---------- */
+function topList(t, f, to){
+  const vi = valIdx(t), best = {}, cnt = {};
+  for (const r of rowsOf(t)) { if (r[1] < f || r[1] > to) continue; cnt[r[0]]=(cnt[r[0]]||0)+1; if(!best[r[0]] || r[vi] > best[r[0]][vi]) best[r[0]] = r; }
+  return Object.values(best).sort((a,b)=>b[vi]-a[vi] || b[1]-a[1]).slice(0,10).map(r=>({r, n:cnt[r[0]]}));
+}
+function renderTop(){
+  const t = state.type, L = topList(t, state.range.from, state.range.to);
+  const priceHead = t==='trade'? '최고 매매가' : t==='jeonse'? '최고 전세보증금' : '최고 월세 (보증금)';
+  $('#topTable').innerHTML = `<thead><tr><th>순위</th><th>단지</th><th class="r">${priceHead}</th><th class="r">전용면적</th><th class="r">층</th><th class="r">계약일</th><th class="r">거래수</th></tr></thead><tbody>` +
+    (L.length? L.map((x,i)=>{ const r=x.r, a=A[r[0]];
+      const p = t==='wolse'? `<span class="price">${r[5].toLocaleString()}만</span> <span class="muted">(${won(r[4])})</span>` : `<span class="price">${won(r[4])}</span>`;
+      return `<tr class="click ${state.sel===a.id?'sel':''}" data-id="${a.id}"><td><span class="rank ${i<3?'t'+(i+1):''}">${i+1}</span></td>
+        <td><div class="aname">${esc(aptName(a))}</div><div class="muted">${a.dong} · ${a.by||'-'}년식</div></td>
+        <td class="r">${p}<div class="muted m-only">${r[2]}㎡ · ${ds(r[1]).slice(2)}</div></td><td class="r">${r[2]}㎡<div class="muted">${pyeong(r[2])}평</div></td><td class="r">${r[3]}층</td><td class="r">${ds(r[1])}</td><td class="r">${x.n}건</td></tr>`; }).join('')
+    : `<tr><td colspan="7" class="empty">해당 기간 거래가 없습니다.</td></tr>`) + '</tbody>';
+  document.querySelectorAll('#topTable tr.click').forEach(tr=>tr.onclick=()=>select(+tr.dataset.id));
+  $('#topNote').textContent = `${TYPE_KO[t]} · ${ds(state.range.from)} ~ ${ds(Math.min(state.range.to, D.maxDate))} 계약분 · 단지별 최고가 1건 기준` + (t==='wolse'?' (월세액 순)':'');
+  drawTopMarkers(L.map(x=>A[x.r[0]]));
+  return L;
+}
+
+/* ---------- 2. 지도 ---------- */
+const map = L.map('map', {scrollWheelZoom:true, dragging: !L.Browser.mobile, tap: false}).setView([37.738, 127.05], 13);
+if (L.Browser.mobile) {   // 휴대폰: 한 손가락은 페이지 스크롤, 두 손가락으로 지도 이동·확대
+  const el = document.getElementById('map'), tip = L.DomUtil.create('div', 'maptip', el); tip.textContent = '두 손가락으로 지도를 움직이세요';
+  let t; el.addEventListener('touchstart', e => { if (e.touches.length > 1) { map.dragging.enable(); tip.classList.remove('on'); } else { map.dragging.disable(); tip.classList.add('on'); clearTimeout(t); t = setTimeout(()=>tip.classList.remove('on'), 1200); } }, {passive:true});
+  el.addEventListener('touchend', e => { if (!e.touches.length) map.dragging.disable(); }, {passive:true});
+}
+// 기본: OSM 인도주의(HOT) 타일 — 한글 지명 표시, 파일을 직접 열어도(file://) 차단되지 않음
+// (OSM 공식 서버는 file:// 접속을 403 차단, Esri 거리지도는 한국 13레벨 이상 데이터 없음)
+const hot = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {maxZoom:19, subdomains:'abc', attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, Tiles: HOT / OSM France', crossOrigin:'anonymous'}).addTo(map);
+const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom:17, subdomains:'abc', attribution:'&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap', crossOrigin:'anonymous'});
+const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics', crossOrigin:'anonymous'});
+const esriLabel = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, crossOrigin:'anonymous'});
+const sat = L.layerGroup([esriSat, esriLabel]);
+// 기본 타일이 계속 실패하면 위성지도로 자동 전환
+let tileErr = 0; hot.on('tileerror', ()=>{ if (++tileErr === 8 && map.hasLayer(hot)) { map.removeLayer(hot); sat.addTo(map); } });
+const G = {sel:L.layerGroup().addTo(map), top:L.layerGroup().addTo(map), station:L.layerGroup().addTo(map), school:L.layerGroup().addTo(map), mart:L.layerGroup().addTo(map), hospital:L.layerGroup().addTo(map), bus:L.layerGroup().addTo(map), park:L.layerGroup().addTo(map), store:L.layerGroup()};
+L.control.layers({'일반지도':hot, '지형도':topo, '위성사진':sat}, {'Top10 단지':G.top, '지하철역':G.station, '학교':G.school, '마트·백화점':G.mart, '병원':G.hospital, '버스정류장':G.bus, '공원':G.park, '상가(500m)':G.store}, {collapsed:true}).addTo(map);
+const cm = (lat, lon, color, r, txt) => L.circleMarker([lat,lon], {radius:r, color:'#fff', weight:2, fillColor:color, fillOpacity:.95}).bindTooltip(txt);
+function drawTopMarkers(list){
+  G.top.clearLayers();
+  list.forEach((a,i)=>{ if(a.lat==null) return; cm(a.lat,a.lon,'#c8952e',7,`${i+1}위 ${esc(aptName(a))}`).on('click',()=>select(a.id)).addTo(G.top); });
+}
+function drawMap(a){
+  Object.values(G).forEach(g=>g.clearLayers && g!==G.top && g.clearLayers());
+  $('#mapTitle').textContent = aptName(a);
+  $('#mapAddr').textContent = `경기도 의정부시 ${a.dong} ${a.jibun}${a.road? ' · '+a.road:''}`;
+  if (a.lat == null) { map.setView([37.738,127.05],13); return; }
+  L.circle([a.lat,a.lon], {radius:500, color:'#1f3a5f', weight:1.5, dashArray:'5 5', fillOpacity:.04}).addTo(G.sel);
+  L.marker([a.lat,a.lon], {icon:L.divIcon({className:'', html:`<div style="background:#1f3a5f;color:#fff;padding:4px 9px;border-radius:8px;font:700 12px Pretendard,sans-serif;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);transform:translate(-50%,-130%)">${esc(aptName(a))}</div>`})}).addTo(G.sel);
+  cm(a.lat,a.lon,'#1f3a5f',8,esc(aptName(a))).addTo(G.sel);
+  const inf = D.infra[a.id]; if (inf) {
+    const put = (arr, g, color, tag) => (arr||[]).forEach(x=>cm(x[2],x[3],color,6,`${tag} ${esc(x[0])} · ${fmtD(x[1])}`).addTo(g));
+    put(inf.station, G.station, '#257de0', '🚇'); put(inf.elem, G.school, '#00b894', '초'); put(inf.middle, G.school, '#00b894', '중'); put(inf.high, G.school, '#00b894', '고');
+    put(inf.mart, G.mart, '#f47230', '🛒'); put(inf.hospital, G.hospital, '#ec4647', '🏥'); put(inf.bus, G.bus, '#6a4ce2', '🚌'); put(inf.park, G.park, '#008a17', '🌳');
+  }
+  const cmm = D.comm[a.id]; if (cmm) cmm.list.filter(s=>s[3]<=500).forEach(s=>L.circleMarker([s[5],s[6]],{radius:3,weight:0,fillColor:'#555',fillOpacity:.6}).bindTooltip(`${esc(s[0])} · ${esc(s[2])} · ${s[3]}m`).addTo(G.store));
+  map.setView([a.lat,a.lon], 15);
+}
+
+/* ---------- 5. 상세정보 ---------- */
+let trendChart;
+function aptRows(id, rows, months){ const since = months? shift(D.maxDate, months) : 0; return rows.filter(r=>r[0]===id && r[1]>=since); }
+function renderDetail(a){
+  const k = D.detail[a.id];
+  $('#dName').textContent = aptName(a);
+  document.querySelectorAll('.dn2').forEach(e=>e.textContent = aptName(a));
+  const age = a.by? BASE_YEAR - a.by : null;
+  $('#dDesc').innerHTML = `경기도 의정부시 ${a.dong} ${esc(a.jibun)}${a.road? ' ('+esc(a.road)+')':''} ${a.kapt? `· 단지코드 ${a.kapt}`:''}`;
+  const T = aptRows(a.id, D.trade), J = aptRows(a.id, D.jeonse), W = aptRows(a.id, D.wolse);
+  // 면적별 시세 (최근 12개월)
+  const since12 = shift(D.maxDate, 12), groups = {};
+  const add = (r, key) => { const g = Math.round(r[2]); (groups[g] ||= {t:[], j:[], w:[]})[key].push(r); };
+  T.filter(r=>r[1]>=since12).forEach(r=>add(r,'t')); J.filter(r=>r[1]>=since12).forEach(r=>add(r,'j')); W.filter(r=>r[1]>=since12).forEach(r=>add(r,'w'));
+  const areaRows = Object.entries(groups).sort((x,y)=>x[0]-y[0]).map(([g,v])=>{
+    const ta = v.t.length? v.t.reduce((s,r)=>s+r[4],0)/v.t.length : null, ja = v.j.length? v.j.reduce((s,r)=>s+r[4],0)/v.j.length : null;
+    const wl = v.w.sort((x,y)=>y[1]-x[1])[0];
+    const tl = v.t.sort((x,y)=>y[1]-x[1])[0];
+    return `<tr><td>${g}㎡ <span class="muted">(${pyeong(g)}평)</span></td>
+      <td class="r">${tl? `<b>${won(tl[4])}</b><div class="muted">${ds(tl[1])} · ${tl[3]}층</div>`:'-'}</td>
+      <td class="r">${ta? won(ta):'-'} <span class="muted">${v.t.length? v.t.length+'건':''}</span></td>
+      <td class="r">${ja? won(ja):'-'} <span class="muted">${v.j.length? v.j.length+'건':''}</span></td>
+      <td class="r">${ta&&ja? `<b>${(ja/ta*100).toFixed(0)}%</b>`:'-'}</td>
+      <td class="r">${wl? `${won(wl[4])} / ${wl[5]}만`:'-'}</td></tr>`; }).join('');
+  // 상세 카드
+  let info = '';
+  if (k) {
+    const pk = k.pu + k.ps, ratio = (pk/k.hh);
+    const [y,m,d] = k.date.split('-');
+    const yrs = ((new Date(D.maxDate/10000|0, (D.maxDate/100|0)%100-1, D.maxDate%100) - new Date(+y,+m-1,+d))/3.156e10);
+    const mixTot = k.m60+k.m85+k.m135+k.mover;
+    info = `<div class="infogrid">
+      <div class="info"><div class="l">준공(사용승인)일</div><div class="v">${y}.${m}.${d}</div><div class="s">${yrs>=0? '입주 '+yrs.toFixed(1)+'년차':'입주 예정'}</div></div>
+      <div class="info"><div class="l">입주 시기</div><div class="v">${y}년 ${+m}월~</div><div class="s">사용승인일 기준 입주 개시</div></div>
+      <div class="info"><div class="l">세대수</div><div class="v">${k.hh.toLocaleString()}세대</div><div class="s">${k.hh>=1500?'대단지':k.hh>=700?'중대형 단지':k.hh>=300?'중형 단지':'소형 단지'}</div></div>
+      <div class="info"><div class="l">주차대수</div><div class="v">${pk.toLocaleString()}대</div><div class="s">지하 ${k.pu.toLocaleString()} · 지상 ${k.ps.toLocaleString()} · 세대당 <b>${ratio.toFixed(2)}대</b></div></div>
+      <div class="info"><div class="l">관리비</div><div class="v" style="font-size:14px">K-apt 공개</div><div class="s"><a href="https://www.k-apt.go.kr/" target="_blank" rel="noopener">공동주택관리정보시스템</a>에서 단지 검색 (단지코드 ${a.kapt})</div></div>
+      <div class="info"><div class="l">시공사</div><div class="v" style="font-size:14px">${esc(k.builder)}</div></div>
+      <div class="info"><div class="l">연면적</div><div class="v">${Math.round(k.gfa).toLocaleString()}㎡</div><div class="s">세대당 ${(k.gfa/k.hh).toFixed(0)}㎡</div></div>
+      <div class="info"><div class="l">승강기 / CCTV</div><div class="v">${k.elev}대 / ${k.cctv}대</div><div class="s">세대당 CCTV ${(k.cctv/k.hh).toFixed(2)}대</div></div>
+      <div class="info"><div class="l">교통 (K-apt 신고)</div><div class="v" style="font-size:14px">${esc(k.line||'-')}</div><div class="s">지하철 도보 ${esc(k.sub||'-')} · 버스 도보 ${esc(k.bus||'-')}</div></div>
+    </div>
+    ${mixTot? `<div class="sec-title">전용면적별 세대 구성</div>
+      <div class="mix">${[['60㎡ 이하',k.m60,'#257de0'],['60~85㎡',k.m85,'#f47230'],['85~135㎡',k.m135,'#00b894'],['135㎡ 초과',k.mover,'#6a4ce2']].filter(x=>x[1]).map(x=>`<div style="flex:${x[1]};background:${x[2]}" title="${x[0]} ${x[1]}세대">${x[1]/mixTot>.08? x[0]+' '+x[1]:''}</div>`).join('')}</div>`:''}
+    <div class="sec-title">커뮤니티 · 부대복리시설</div>
+    <div class="chips">${k.welf? k.welf.split(',').map(s=>`<span>${esc(s.trim())}</span>`).join('') : '<span class="muted">K-apt 미등록</span>'}</div>
+    ${k.edu? `<div class="sec-title">배정·인근 학교 (K-apt 신고)</div><div class="muted" style="font-size:13px;color:var(--text)">${esc(k.edu)}</div>`:''}
+    ${k.conv? `<div class="sec-title">주변 편의시설 (K-apt 신고)</div><div style="font-size:13px">${esc(k.conv)}</div>`:''}`;
+  } else {
+    info = `<div class="infogrid">
+      <div class="info"><div class="l">건축연도</div><div class="v">${a.by||'-'}년</div><div class="s">${age!=null? age+'년차':''}</div></div>
+      <div class="info"><div class="l">최근 2년 거래</div><div class="v">${T.length+J.length+W.length}건</div><div class="s">매매 ${T.length} · 전세 ${J.length} · 월세 ${W.length}</div></div>
+      <div class="info"><div class="l">관리비 · 세대수 · 주차</div><div class="v" style="font-size:14px">K-apt에서 확인</div><div class="s"><a href="https://www.k-apt.go.kr/" target="_blank" rel="noopener">공동주택관리정보시스템</a></div></div>
+    </div><p class="note">이 단지는 K-apt 상세정보가 수집되지 않았습니다${a.kapt? ' (단지코드 '+a.kapt+')' : ' (K-apt 의무관리 대상 단지 목록에 없음)'}. scripts 폴더의 갱신 절차로 추가할 수 있습니다.</p>`;
+  }
+  const recent = [...T.map(r=>['매매',r,won(r[4])]), ...J.map(r=>['전세',r,won(r[4])]), ...W.map(r=>['월세',r,`${won(r[4])} / ${r[5]}만`])].sort((x,y)=>y[1][1]-x[1][1]).slice(0,12);
+  const areas = Object.keys(groups).length? Object.entries(groups).sort((x,y)=>(y[1].t.length+y[1].j.length)-(x[1].t.length+x[1].j.length)).map(x=>x[0]) : [];
+  $('#dBody').innerHTML = info + `
+    <div class="grid2" style="margin-top:14px">
+      <div>
+        <div class="sec-title">면적별 시세 (최근 1년)</div>
+        <div class="tablewrap" style="max-height:300px"><table><thead><tr><th>전용면적</th><th class="r">최근 매매</th><th class="r">평균 매매</th><th class="r">평균 전세</th><th class="r">전세가율</th><th class="r">최근 월세</th></tr></thead><tbody>${areaRows || '<tr><td colspan="6" class="empty">최근 1년 거래 없음</td></tr>'}</tbody></table></div>
+        <div class="sec-title">최근 거래 내역</div>
+        <div class="tablewrap" style="max-height:300px"><table><thead><tr><th>구분</th><th>계약일</th><th class="r">면적</th><th class="r">층</th><th class="r">금액</th></tr></thead><tbody>${recent.map(([k2,r,p])=>`<tr><td><span class="dot" style="background:${k2==='매매'?COL.trade:k2==='전세'?COL.jeonse:COL.wolse}"></span>${k2}${(k2!=='매매'&&r[6])?' <span class="badge">갱신</span>':''}${(k2==='매매'&&r[5])?' <span class="badge">직거래</span>':''}</td><td>${ds(r[1])}</td><td class="r">${r[2]}㎡</td><td class="r">${r[3]}층</td><td class="r"><b>${p}</b></td></tr>`).join('')}</tbody></table></div>
+      </div>
+      <div>
+        <div class="sec-title">월별 실거래 추이 <select id="trendArea">${areas.map(g=>`<option value="${g}">${g}㎡ (${pyeong(g)}평)</option>`).join('')}</select></div>
+        <div class="chartbox" style="height:340px"><canvas id="trendChart"></canvas></div>
+        <p class="note">선택 면적의 월별 평균 거래가 (만원). 점 하나가 한 달 평균이며, 거래가 없는 달은 비어 있습니다.</p>
+      </div>
+    </div>`;
+  const draw = () => {
+    const g = +($('#trendArea')?.value || 0);
+    const months = []; let d = shift(D.maxDate, 24);
+    for (let i=0;i<=24;i++){ months.push(ym(shift(D.maxDate, 24-i))); }
+    const avg = (rows) => months.map(mm=>{ const v = rows.filter(r=>Math.round(r[2])===g && ym(r[1])===mm); return v.length? Math.round(v.reduce((s,r)=>s+r[4],0)/v.length) : null; });
+    trendChart && trendChart.destroy();
+    trendChart = new Chart($('#trendChart'), {type:'line', data:{labels:months.map(ymLabel), datasets:[
+      {label:'매매', data:avg(T), borderColor:COL.trade, backgroundColor:COL.trade, borderWidth:2, pointRadius:4, spanGaps:true},
+      {label:'전세', data:avg(J), borderColor:COL.jeonse, backgroundColor:COL.jeonse, borderWidth:2, pointRadius:4, spanGaps:true}]},
+      options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'top', align:'end', labels:{boxWidth:10, boxHeight:10}}, tooltip:{callbacks:{label:c=>`${c.dataset.label} ${c.raw==null?'-':won(c.raw)}`}}},
+        scales:{y:{ticks:{callback:v=>won(v)}, grid:{color:'#eef1f5'}}, x:{grid:{display:false}, ticks:{maxTicksLimit:9}}}}});
+  };
+  if (areas.length) { $('#trendArea').onchange = draw; draw(); } else { $('#trendChart').parentElement.innerHTML = '<div class="empty">최근 1년 거래가 없어 추이를 표시할 수 없습니다.</div>'; }
+}
+
+/* ---------- 6. 생활인프라 ---------- */
+function renderInfra(a){
+  const inf = D.infra[a.id];
+  if (!inf) { $('#infraBody').innerHTML = '<div class="empty">좌표 정보가 없어 주변 인프라를 계산할 수 없습니다.</div>'; $('#infraBadges').innerHTML=''; return; }
+  const st = inf.station[0], el = inf.elem[0], mt = inf.mart[0], pk = inf.park[0], hs = inf.hospital[0];
+  const b = [];
+  if (st) b.push(st[1]<=500? ['b','🚇 역세권 (500m 이내)'] : st[1]<=1000? ['b','🚇 준역세권 (1km 이내)'] : ['','🚇 역까지 1km 초과']);
+  if (el) b.push(el[1]<=300? ['g','🏫 초품아급 (초교 300m 이내)'] : el[1]<=600? ['g','🏫 초등학교 도보권'] : ['','🏫 초등학교 600m 초과']);
+  if (mt) b.push(mt[1]<=1000? ['o','🛒 마트 1km 이내 (쇼세권)'] : ['','🛒 마트 1km 초과']);
+  if (pk && pk[1]<=500) b.push(['g','🌳 숲세권 (공원 500m 이내)']);
+  if (hs && hs[1]<=1500) b.push(['b','🏥 병세권 (병원 1.5km 이내)']);
+  b.push(['', `🚌 300m 내 버스정류장 ${inf.bus300}곳`]);
+  $('#infraBadges').innerHTML = b.map(x=>`<span class="badge ${x[0]}" style="font-size:12.5px;padding:4px 10px">${x[1]}</span>`).join('');
+  const li = arr => arr && arr.length? `<ul>${arr.map(x=>`<li><span>${esc(x[0])}</span><span class="dd">${fmtD(x[1])} · 도보 ${walk(x[1])}분</span></li>`).join('')}</ul>` : '<div class="muted">반경 내 없음</div>';
+  const card = (ico, bg, title, body) => `<div class="ic"><h4><span class="ico" style="background:${bg}">${ico}</span>${title}</h4>${body}</div>`;
+  $('#infraBody').innerHTML = [
+    card('🚇','#e7f0fc','지하철·경전철역', li(inf.station)),
+    card('🚌','#efeafd','버스정류장', li(inf.bus) + `<div class="note">반경 300m 내 정류장 ${inf.bus300}곳</div>`),
+    card('🛒','#fdf0e3','마트(대형·SSM)·백화점', li(inf.mart)),
+    card('🏫','#e3f5ec','초등학교', li(inf.elem)),
+    card('🏫','#e3f5ec','중학교', li(inf.middle)),
+    card('🏫','#e3f5ec','고등학교', li(inf.high)),
+    card('🧸','#fdeef4','유치원·어린이집', li(inf.kinder)),
+    card('🎓','#eef1f5','대학교', li(inf.univ)),
+    card('🏥','#fde8e8','병원', li(inf.hospital) + `<div class="note">반경 500m 내 의원(내과·소아과·치과 등) ${inf.clinic500}곳</div>`),
+    card('💊','#fde8e8','약국', li(inf.pharmacy)),
+    card('🌳','#e3f5ec','공원', li(inf.park)),
+    card('📚','#eef1f5','도서관', li(inf.library)),
+    card('🏛️','#eef1f5','관공서 (주민센터·경찰·소방·우체국)', li(inf.public)),
+    card('🏦','#eef1f5','은행', li(inf.bank)),
+    card('🏋️','#eef1f5','체육시설', li(inf.sports)),
+  ].join('');
+}
+
+/* ---------- 7. 상권 ---------- */
+let commFilter = '전체';
+function renderComm(a){
+  const c = D.comm[a.id];
+  if (!c) { $('#commBody').innerHTML = '<div class="empty">좌표 정보가 없어 상권을 계산할 수 없습니다.</div>'; return; }
+  const maxL = Math.max(...c.lcls.map(x=>x[1]), 1), maxM = Math.max(...c.mcls.map(x=>x[1]), 1);
+  const food = (c.lcls.find(x=>x[0]==='음식')||[0,0])[1], tot = c.r500 || 1;
+  const grade = c.r500>=400? '대형 상권' : c.r500>=150? '근린 상권 활발' : c.r500>=50? '생활 상권' : '상권 약함';
+  const keyLabel = {'편의점':'🏪 편의점','카페':'☕ 카페','슈퍼마켓':'🛍️ 슈퍼마켓','입시·교과학원':'📖 입시·교과학원','약국':'💊 약국','내과/소아과 의원':'🩺 내과·소아과','치과의원':'🦷 치과','미용실':'💇 미용실','헬스장':'🏋️ 헬스장','부동산 중개/대리업':'🏠 부동산중개','세탁소':'👔 세탁소','빵/도넛':'🥐 베이커리','치킨':'🍗 치킨','독서실/스터디 카페':'📝 독서실·스터디카페'};
+  const cats = ['전체', ...c.lcls.filter(x=>x[1]).map(x=>x[0])];
+  $('#commBody').innerHTML = `
+    <div class="tiles t4">
+      <div class="tile"><div class="l">반경 300m 점포</div><div class="v">${c.r300.toLocaleString()}개</div><div class="s">도보 5분권</div></div>
+      <div class="tile"><div class="l">반경 500m 점포</div><div class="v">${c.r500.toLocaleString()}개</div><div class="s">상권 등급: <b>${grade}</b></div></div>
+      <div class="tile"><div class="l">반경 1km 점포</div><div class="v">${c.r1k.toLocaleString()}개</div><div class="s">생활권 전체</div></div>
+      <div class="tile"><div class="l">음식점 비중 (500m)</div><div class="v">${(food/tot*100).toFixed(0)}%</div><div class="s">음식업 ${food}개</div></div>
+    </div>
+    <div class="grid2">
+      <div>
+        <div class="sec-title">업종 대분류 (반경 500m)</div>
+        <div class="bars">${c.lcls.map(x=>`<div class="row" title="${x[0]} ${x[1]}개"><span>${x[0]}</span><div class="bar"><i style="width:${x[1]/maxL*100}%"></i></div><span class="n">${x[1]}</span></div>`).join('')}</div>
+        <div class="sec-title">업종 중분류 Top 12 (반경 500m)</div>
+        <div class="bars">${c.mcls.map(x=>`<div class="row" title="${x[0]} ${x[1]}개"><span>${esc(x[0])}</span><div class="bar"><i style="width:${x[1]/maxM*100}%;background:#00b894"></i></div><span class="n">${x[1]}</span></div>`).join('')}</div>
+      </div>
+      <div>
+        <div class="sec-title">생활 핵심 업종 (반경 500m)</div>
+        <div class="keygrid">${Object.entries(c.keys).map(([k,v])=>`<div class="kg"><div class="l">${keyLabel[k]||k}</div><div class="v">${v}<span class="muted" style="font-size:12px">개</span></div></div>`).join('')}</div>
+        <div class="sec-title">가까운 점포 <select id="commSel">${cats.map(x=>`<option ${x===commFilter?'selected':''}>${x}</option>`).join('')}</select> <span class="muted">(1km 이내 가까운 60곳 중)</span></div>
+        <div class="tablewrap" style="max-height:330px"><table><thead><tr><th>상호</th><th>업종</th><th class="r">층</th><th class="r">거리</th></tr></thead><tbody id="commList"></tbody></table></div>
+      </div>
+    </div>`;
+  const fill = () => { const f = $('#commSel').value; commFilter = f;
+    $('#commList').innerHTML = c.list.filter(s=>f==='전체'||s[1]===f).map(s=>`<tr><td>${esc(s[0])}</td><td><span class="muted">${esc(s[1])} ›</span> ${esc(s[2])}</td><td class="r">${esc(s[4]||'-')}</td><td class="r">${fmtD(s[3])}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">해당 업종 없음</td></tr>'; };
+  $('#commSel').onchange = fill; fill();
+}
+
+/* ---------- 3. 변동률 ---------- */
+let rChart;
+const R = D.rone;
+const rMonths = [...new Set([...R.sale, ...R.jeonse, ...R.wolse].map(x=>x[0]))].sort();
+function idxAt(series, m){ const f = series.find(x=>x[0]===m); return f? f[1] : null; }
+function initRone(){
+  const opts = rMonths.map(m=>`<option value="${m}">${ymLabel(m)}</option>`).join('');
+  $('#rStart').innerHTML = opts; $('#rEnd').innerHTML = opts;
+  const setQuick = n => { const e = rMonths[rMonths.length-1]; $('#rEnd').value = e; const i = Math.max(0, rMonths.length-1-n); $('#rStart').value = rMonths[i]; renderRone(); };
+  seg('#rQuick', v=>setQuick(+v));
+  $('#rStart').onchange = $('#rEnd').onchange = () => { document.querySelectorAll('#rQuick button').forEach(x=>x.classList.remove('on')); renderRone(); };
+  setQuick(12);
+}
+function renderRone(){
+  let s = $('#rStart').value, e = $('#rEnd').value; if (s > e) [s,e] = [e,s];
+  const sets = [['sale','매매','trade'],['jeonse','전세','jeonse'],['wolse','월세','wolse']];
+  $('#rTiles').innerHTML = sets.map(([k,ko,c])=>{
+    const a = idxAt(R[k], s), b = idxAt(R[k], e);
+    if (a==null || b==null) return `<div class="tile"><div class="l"><span class="dot" style="background:${COL[c]}"></span>${ko} 가격지수 변동률</div><div class="v muted">자료 없음</div><div class="s">${k==='wolse'?'월세지수는 2015.06부터 제공':''}</div></div>`;
+    const ch = (b/a-1)*100;
+    return `<div class="tile"><div class="l"><span class="dot" style="background:${COL[c]}"></span>${ko} 가격지수 변동률</div><div class="v ${ch>=0?'up':'down'}">${ch>=0?'▲ +':'▼ '}${ch.toFixed(2)}%</div><div class="s">${ymLabel(s)} ${a.toFixed(2)} → ${ymLabel(e)} ${b.toFixed(2)}</div></div>`; }).join('');
+  const labels = rMonths.filter(m=>m>=s && m<=e);
+  rChart && rChart.destroy();
+  rChart = new Chart($('#rChart'), {type:'line', data:{labels:labels.map(ymLabel), datasets: sets.map(([k,ko,c])=>({label:ko+'지수', data:labels.map(m=>idxAt(R[k],m)), borderColor:COL[c], backgroundColor:COL[c], borderWidth:2, pointRadius:labels.length>40?0:3, pointHoverRadius:5, spanGaps:true}))},
+    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend:{position:'top', align:'end', labels:{boxWidth:10, boxHeight:10}}, tooltip:{callbacks:{label:c=>`${c.dataset.label} ${c.raw==null?'-':c.raw.toFixed(2)}`}}},
+      scales:{y:{title:{display:true, text:'가격지수'}, grid:{color:'#eef1f5'}}, x:{grid:{display:false}, ticks:{maxTicksLimit:12}}}}});
+  renderDong(+s, +e);
+}
+function renderDong(s, e){
+  const minM = ym(D.trade[D.trade.length-1][1]), maxM = ym(D.maxDate);
+  // 실거래는 수집 범위 내로 자동 조정, 시작·종료 각각 3개월 창의 중위값 비교
+  let cs = Math.max(s, minM), ce = Math.min(e, maxM);
+  const add = (m, n) => { let y = Math.floor(m/100), mm = m%100 + n; while (mm>12){mm-=12;y++;} while(mm<=0){mm+=12;y--;} return y*100+mm; };
+  if (cs >= ce) { cs = minM; ce = maxM; }
+  const sw = [cs, Math.min(add(cs,2), ce)], ew = [Math.max(add(ce,-2), cs), ce];
+  const adj = (cs!==s || ce!==e);
+  $('#dongNote').textContent = `(시작 ${ymLabel(sw[0])}~${ymLabel(sw[1])} vs 종료 ${ymLabel(ew[0])}~${ymLabel(ew[1])} 3개월 창 비교${adj? ' · 실거래 수집범위 '+ymLabel(minM)+'~'+ymLabel(maxM)+'로 자동 조정':''})`;
+  const dongs = [...new Set(A.map(a=>a.dong))].sort();
+  const calc = (rows, w, dong, vi=4) => { const v = rows.filter(r=>{ const m = ym(r[1]); return m>=w[0] && m<=w[1] && A[r[0]].dong===dong; }).map(r=>r[vi]/r[2]); return v.length>=8? median(v) : null; };
+  const cnt = (rows, dong) => rows.filter(r=>{ const m = ym(r[1]); return m>=cs && m<=ce && A[r[0]].dong===dong; }).length;
+  const fmt = (a,b) => a&&b? `<span class="${b>=a?'up':'down'}">${b>=a?'+':''}${((b/a-1)*100).toFixed(1)}%</span>` : '<span class="muted">-</span>';
+  const rows = dongs.map(d=>{ const t0=calc(D.trade,sw,d), t1=calc(D.trade,ew,d), j0=calc(D.jeonse,sw,d), j1=calc(D.jeonse,ew,d), w0=calc(D.wolse,sw,d,5), w1=calc(D.wolse,ew,d,5);
+    const n = cnt(D.trade,d); return {d, t0,t1,j0,j1,w0,w1,n}; }).sort((x,y)=>y.n-x.n);
+  $('#dongTable').innerHTML = `<thead><tr><th>법정동</th><th class="r">매매 ㎡당 (시작→종료)</th><th class="r">매매 변동</th><th class="r">전세 ㎡당 (시작→종료)</th><th class="r">전세 변동</th><th class="r">월세액 ㎡당 변동</th><th class="r">기간 매매건수</th></tr></thead><tbody>` +
+    rows.map(r=>`<tr><td><b>${r.d}</b></td><td class="r">${r.t0? Math.round(r.t0).toLocaleString():'-'} → ${r.t1? Math.round(r.t1).toLocaleString():'-'}</td><td class="r">${fmt(r.t0,r.t1)}</td><td class="r">${r.j0? Math.round(r.j0).toLocaleString():'-'} → ${r.j1? Math.round(r.j1).toLocaleString():'-'}</td><td class="r">${fmt(r.j0,r.j1)}</td><td class="r">${fmt(r.w0,r.w1)}</td><td class="r">${r.n}</td></tr>`).join('') + '</tbody>';
+}
+
+/* ---------- 4. 건축연도별 ---------- */
+function renderAge(){
+  const q = $('#ageSearch').value.trim(), lim = state.age, since12 = shift(D.maxDate, 12);
+  const inBand = a => { if (!a.by) return false; const g = BASE_YEAR - a.by; return lim===5? g<=5 : lim===10? g>5&&g<=10 : lim===15? g>10&&g<=15 : g>15; };
+  const stat = {}; for (const r of D.trade) { if (r[1]<since12) continue; (stat[r[0]] ||= []).push(r); }
+  const jst = {}; for (const r of D.jeonse) { if (r[1]<since12) continue; (jst[r[0]] ||= []).push(r); }
+  const list = A.filter(inBand).filter(a=>!q || (a.name+a.dong+(a.kaptName||'')).includes(q))
+    .map(a=>{ const t = stat[a.id]||[], j = jst[a.id]||[]; const ppm = median(t.map(r=>r[4]/r[2])); const last = t.sort((x,y)=>y[1]-x[1])[0];
+      return {a, n:t.length, ppm, last, jn:j.length, jppm: median(j.map(r=>r[4]/r[2]))}; })
+    .sort((x,y)=>(y.a.by-x.a.by) || (y.n-x.n));
+  const counts = [5,10,15,99].map(l=>{ state.age; return A.filter(a=>{ if(!a.by) return false; const g=BASE_YEAR-a.by; return l===5? g<=5 : l===10? g>5&&g<=10 : l===15? g>10&&g<=15 : g>15; }).length; });
+  document.querySelectorAll('#ageSeg button').forEach((b,i)=>{ b.textContent = ['5년 이내','10년 이내 (6~10년)','15년 이내 (11~15년)','15년 이상 (16년~)'][i] + ` (${counts[i]})`; });
+  $('#ageCount').textContent = `${list.length}개 단지`;
+  $('#ageTable').innerHTML = `<thead><tr><th>단지명</th><th>법정동</th><th class="r">건축연도</th><th class="r">연차</th><th class="r">세대수</th><th class="r">최근 매매가</th><th class="r">매매 ㎡당 중위</th><th class="r">전세 ㎡당 중위</th><th class="r">1년 거래(매매/전세)</th></tr></thead><tbody>` +
+    list.map(x=>{ const a=x.a, k=D.detail[a.id];
+      return `<tr class="click ${state.sel===a.id?'sel':''}" data-id="${a.id}"><td class="aname">${esc(aptName(a))}</td><td>${a.dong}</td><td class="r">${a.by}</td><td class="r">${BASE_YEAR-a.by}년</td><td class="r">${k? k.hh.toLocaleString():'<span class="muted">-</span>'}</td>
+      <td class="r">${x.last? `<b>${won(x.last[4])}</b> <span class="muted">${x.last[2]}㎡</span>`:'<span class="muted">-</span>'}</td><td class="r">${x.ppm? Math.round(x.ppm).toLocaleString()+'만':'-'}</td><td class="r">${x.jppm? Math.round(x.jppm).toLocaleString()+'만':'-'}</td><td class="r">${x.n} / ${x.jn}</td></tr>`; }).join('') + '</tbody>';
+  document.querySelectorAll('#ageTable tr.click').forEach(tr=>tr.onclick=()=>{ select(+tr.dataset.id); document.getElementById('map').scrollIntoView({behavior:'smooth', block:'center'}); });
+}
+
+/* ---------- 선택 ---------- */
+function select(id){
+  state.sel = id; const a = A[id];
+  document.querySelectorAll('tr.click').forEach(tr=>tr.classList.toggle('sel', +tr.dataset.id===id));
+  drawMap(a); renderDetail(a); renderInfra(a); renderComm(a);
+}
+
+/* ---------- 고객용 리포트: 인쇄 · PDF ---------- */
+const sleep = ms => new Promise(r=>setTimeout(r, ms));
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`; };
+function fillCover(a){
+  const k = D.detail[a.id], inf = D.infra[a.id];
+  $('#cvApt').textContent = aptName(a);
+  $('#cvAddr').textContent = `경기도 의정부시 ${a.dong} ${a.jibun}${a.road? ' · '+a.road:''}`;
+  const lastT = D.trade.filter(r=>r[0]===a.id)[0], lastJ = D.jeonse.filter(r=>r[0]===a.id)[0];
+  const chips = [];
+  if (k) { chips.push(`${k.hh.toLocaleString()}세대`, `${k.date.slice(0,7).replace('-','.')} 준공`, `주차 세대당 ${((k.pu+k.ps)/k.hh).toFixed(2)}대`); }
+  else if (a.by) chips.push(`${a.by}년 건축`);
+  if (lastT) chips.push(`최근 매매 ${won(lastT[4])} (${lastT[2]}㎡, ${ds(lastT[1])})`);
+  if (lastJ) chips.push(`최근 전세 ${won(lastJ[4])} (${lastJ[2]}㎡)`);
+  if (inf && inf.station[0]) chips.push(`🚇 ${inf.station[0][0]} ${fmtD(inf.station[0][1])}`);
+  if (inf && inf.elem[0]) chips.push(`🏫 ${inf.elem[0][0]} ${fmtD(inf.elem[0][1])}`);
+  $('#cvChips').innerHTML = chips.map(c=>`<span>${esc(c)}</span>`).join('');
+  $('#cvDate').innerHTML = `작성일 ${todayStr()}<br>담당 홍길동`;
+  const s = D.rone.sale;
+  $('#cvMeta').textContent = `시장 요약 기간 ${ds(state.range.from)} ~ ${ds(Math.min(state.range.to, D.maxDate))} · 실거래 자료 ${ds(MIN_DATE)} ~ ${ds(D.maxDate)} · 부동산원 지수 ${ymLabel(s[s.length-1][0])} 기준`;
+}
+async function snapshotMap(){
+  const el = $('#map'), box = el.getBoundingClientRect();
+  if (!box.width || !box.height) return null;
+  for (let i=0; i<40 && el.querySelector('.leaflet-tile-pane img.leaflet-tile:not(.leaflet-tile-loaded)'); i++) await sleep(100);
+  const sc = 2, cv = document.createElement('canvas');
+  cv.width = box.width*sc; cv.height = box.height*sc;
+  const g = cv.getContext('2d'); g.scale(sc, sc); g.fillStyle = '#eef1f5'; g.fillRect(0, 0, box.width, box.height);
+  el.querySelectorAll('.leaflet-tile-pane .leaflet-layer').forEach(layer => {
+    g.globalAlpha = +getComputedStyle(layer).opacity || 1;
+    layer.querySelectorAll('img.leaflet-tile-loaded').forEach(img => { const r = img.getBoundingClientRect(); g.drawImage(img, r.left-box.left, r.top-box.top, r.width, r.height); });
+  });
+  g.globalAlpha = 1;
+  const svg = el.querySelector('.leaflet-overlay-pane svg');
+  if (svg) {
+    const r = svg.getBoundingClientRect(), c = svg.cloneNode(true); c.removeAttribute('style');
+    c.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); c.setAttribute('width', r.width); c.setAttribute('height', r.height);
+    const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    await im.decode(); g.drawImage(im, r.left-box.left, r.top-box.top, r.width, r.height);
+  }
+  const a = A[state.sel];
+  if (a && a.lat != null) {   // 단지명 라벨
+    const p = map.latLngToContainerPoint([a.lat, a.lon]), t = aptName(a);
+    g.font = '700 13px Pretendard, "Malgun Gothic", sans-serif';
+    const w = g.measureText(t).width + 18, x = p.x - w/2, y = p.y - 40;
+    g.fillStyle = '#1f3a5f'; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, 26, 8) : g.rect(x, y, w, 26); g.fill();
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(t, x+9, y+13);
+  }
+  g.font = '10px sans-serif'; g.fillStyle = 'rgba(255,255,255,.8)'; const at = '© OpenStreetMap contributors';
+  const aw = g.measureText(at).width + 10; g.fillRect(box.width-aw, box.height-15, aw, 15); g.fillStyle = '#555'; g.textBaseline = 'middle'; g.fillText(at, box.width-aw+5, box.height-7.5);
+  return cv.toDataURL('image/jpeg', 0.92);   // 타일 CORS 실패 시 예외 → 실제 지도로 대체
+}
+const resizeCharts = () => Object.values(Chart.instances).forEach(c => c.resize());
+async function enterReport(pdf){
+  window.scrollTo(0, 0);
+  fillCover(A[state.sel]);
+  let shot = null; try { shot = await snapshotMap(); } catch(e) { console.warn('지도 캡처 실패', e); }
+  if (shot) { $('#mapShot').src = shot; await $('#mapShot').decode().catch(()=>{}); document.body.classList.add('hasShot'); }
+  document.body.classList.add('rp'); if (pdf) document.body.classList.add('pdf');
+  await sleep(60); resizeCharts(); map.invalidateSize(); await sleep(450);
+}
+function exitReport(){
+  document.body.classList.remove('rp', 'pdf', 'hasShot');
+  setTimeout(()=>{ resizeCharts(); map.invalidateSize(); }, 60);
+}
+
+// 리포트 영역을 캡처해 A4 페이지로 나눔 — 표 행·카드·차트가 페이지 경계에서 잘리지 않도록 안전한 지점에서 자름
+const ATOMIC = '.cover,.kpi,.rp-h,.info,.ic,.tile,.kg,tr,.chartbox,#mapShot,.legend,.bars .row,.mix,.chips,.sec-title,.closing,.card>h2,.card>.desc,.note,.scorebar,.maphead';
+const FORCE = ['#infraCard', '#topCard'];
+async function buildPdf(){
+  const root = document.querySelector('main'), rb = root.getBoundingClientRect();
+  const W = 190, H = 297 - 11 - 13;            // mm: 좌우 10, 상단 11, 하단 13(페이지 번호)
+  const pagePx = rb.width * H / W;
+  const blocks = [...root.querySelectorAll(ATOMIC)].filter(e=>e.offsetParent).map(e=>{ const r = e.getBoundingClientRect(); return [r.top-rb.top, r.bottom-rb.top]; }).filter(b=>b[1]-b[0] < pagePx*0.9);
+  const forced = FORCE.map(q=>document.querySelector(q)).filter(Boolean).map(e=>e.getBoundingClientRect().top-rb.top - 4).sort((a,b)=>a-b);
+  const safe = y => !blocks.some(([t,b]) => y > t+1 && y < b-1);
+  const total = root.scrollHeight, cuts = [0];
+  let start = 0;
+  while (total - start > pagePx) {
+    let end = start + pagePx;
+    const f = forced.find(y => y > start + 40 && y <= end); if (f) end = f;
+    let y = end; while (y > start + pagePx*0.4 && !safe(y)) y -= 2;
+    if (y <= start + pagePx*0.4) y = end;
+    cuts.push(y); start = y;
+  }
+  cuts.push(total);
+  const scale = 2;
+  const cv = await html2canvas(root, {scale, useCORS:true, backgroundColor:'#ffffff', scrollX:0, scrollY:-window.scrollY, windowWidth:document.documentElement.clientWidth});
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({unit:'mm', format:'a4', orientation:'portrait', compress:true});
+  const n = cuts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const y0 = Math.round(cuts[i]*scale), h = Math.round((cuts[i+1]-cuts[i])*scale);
+    const pc = document.createElement('canvas'); pc.width = cv.width; pc.height = h;
+    const g = pc.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,pc.width,h); g.drawImage(cv, 0, -y0);
+    if (i) pdf.addPage();
+    pdf.addImage(pc.toDataURL('image/jpeg', 0.93), 'JPEG', 10, 11, W, h / cv.width * W);
+    pdf.setFontSize(8); pdf.setTextColor(150); pdf.text(`${i+1} / ${n}`, 200, 290, {align:'right'});
+  }
+  return pdf;
+}
+let printing = false;
+$('#btnPrint').onclick = async () => {
+  if (printing) return; printing = true; $('#busyMsg').textContent = '인쇄 화면을 준비하는 중입니다…'; $('#busy').classList.add('on');
+  try { await enterReport(false); $('#busy').classList.remove('on'); window.print(); }
+  finally { exitReport(); printing = false; $('#busy').classList.remove('on'); }
+};
+// Ctrl+P 로 인쇄해도 리포트 형식으로 출력
+let manualPrint = false;
+window.addEventListener('beforeprint', () => { if (!document.body.classList.contains('rp')) { manualPrint = true; fillCover(A[state.sel]); document.body.classList.add('rp'); resizeCharts(); map.invalidateSize(); } });
+window.addEventListener('afterprint', () => { if (manualPrint) { manualPrint = false; exitReport(); } });
+$('#btnPdf').onclick = async () => {
+  if (printing) return; printing = true;
+  const btn = $('#btnPdf'); btn.disabled = true; $('#busyMsg').textContent = 'PDF를 만드는 중입니다… (10초 정도 걸립니다)'; $('#busy').classList.add('on');
+  const a = A[state.sel], d = new Date();
+  const fname = `의정부_${aptName(a).replace(/[\\/:*?"<>|\s]+/g,'')}_시세리포트_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.pdf`;
+  try {
+    await enterReport(true);
+    const pdf = await buildPdf();
+    pdf.save(fname);
+  } catch (e) { alert('PDF 생성 중 문제가 발생했습니다. 인쇄 버튼에서 "PDF로 저장"을 선택해 주세요.\n' + e); }
+  finally { exitReport(); btn.disabled = false; printing = false; $('#busy').classList.remove('on'); }
+};
+
+/* ---------- 초기화 ---------- */
+$('#baseYear').textContent = BASE_YEAR;
+renderRangeCtl();
+renderKPIs();
+seg('#typeSeg', v=>{ state.type=v; const L=renderTop(); if(L.length) select(L[0].r[0]); });
+seg('#ageSeg', v=>{ state.age=+v; renderAge(); });
+$('#ageSearch').oninput = renderAge;
+const first = renderTop();
+renderAge();
+initRone();
+if (first.length) select(first[0].r[0]);
+</script>
+</body>
+</html>

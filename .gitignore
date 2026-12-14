@@ -1,0 +1,7 @@
+# API 키가 들어 있는 설정 파일 — 절대 올리지 않음
+config.json
+# 원본 수집 데이터(용량 큼, scripts/collect_raw.py로 다시 받을 수 있음)
+data/raw/
+.claude/
+__pycache__/
+*.pyc
